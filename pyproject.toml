@@ -1,0 +1,30 @@
+[project]
+name = "turkish-qa"
+version = "0.1.0"
+description = "A reproducible baseline for passage-grounded Turkish technical QA"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "accelerate==1.12.0",
+    "bitsandbytes==0.49.0",
+    "torch==2.9.1+cu126",
+    "transformers==4.57.6",
+]
+
+[project.scripts]
+turkish-qa-baseline = "turkish_qa.baseline:main"
+
+[build-system]
+requires = ["uv_build==0.11.21"]
+build-backend = "uv_build"
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

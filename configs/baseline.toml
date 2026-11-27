@@ -1,0 +1,14 @@
+seed = 42
+max_input_tokens = 512
+system_prompt = "Verilen metni okuyup soruyu yanıtla. Yalnızca metindeki en kısa yanıtı, geçtiği biçimiyle yaz."
+
+[model]
+id = "Qwen/Qwen3-1.7B"
+revision = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+
+[generation]
+max_new_tokens = 64
+do_sample = true
+temperature = 0.7
+top_p = 0.8
+top_k = 20

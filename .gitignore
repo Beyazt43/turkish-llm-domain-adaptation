@@ -1,0 +1,11 @@
+/AGENTS.md
+/turkish_llm_fine_tuning_project.pdf
+/.venv/
+/.tooling/
+/.cache/
+/outputs/
+__pycache__/
+
+/data/raw/
+/data/processed/
+/checkpoints/
