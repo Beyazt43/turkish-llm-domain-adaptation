@@ -35,6 +35,56 @@ and links to its relevant section. Use these examples for development and keep
 their source documents out of future training and final test splits.
 [Python documentation license](https://docs.python.org/3.12/license.html)
 
+## Dataset pilot
+
+The [pilot dataset](data/examples/turkish_stdlib_pilot.jsonl) contains 36
+answerable questions across 12 Python 3.12 standard-library documentation pages.
+The Turkish passages and questions were drafted for this project. Each row has
+an `id`, a stable document-level `source_id`, a `source_url` pointing to the
+section used, a `context`, a `question`, and an `answer` that appears verbatim
+in the passage. The source links and the behavior behind all 36 answers were
+checked against the official documentation and Python 3.12.
+
+| Candidate source | Pilot decision |
+| --- | --- |
+| Python 3.12 standard library | Selected for technical relevance and traceable API behavior. Each Turkish passage restates the relevant behavior in original wording. [Documentation license](https://docs.python.org/3.12/license.html) |
+| TQuAD | Set aside. The original TEKNOFEST release focuses on Turkish and Islamic science history, and its upstream repository does not specify a dataset license. [Upstream release](https://github.com/TQuad/turkish-nlp-qa-dataset) |
+| SQuAD-TR | Set aside. It is a machine-translated SQuAD2.0 corpus, and the upstream repository lists CC BY-NC-ND 4.0 while the Boğaziçi catalog lists CC BY-SA 4.0. Confirm the terms for the specific release before reuse. [Upstream repository](https://github.com/boun-tabi/SQuAD-TR) · [Boğaziçi catalog](https://tulap.cmpe.boun.edu.tr/entities/dataset/5b23d251-715c-49fa-82fd-8acb87ea43b6) |
+
+### Reproduce the splits
+
+From the repository root, run this command in the existing Python environment.
+The splitter uses the Python standard library and works without a GPU.
+
+```powershell
+uv run --locked python -m turkish_qa.split_data
+```
+
+The default seed of 42 assigns whole source groups and produces these files in
+`data/processed/pilot/`.
+
+| File | Examples | Source documents |
+| --- | ---: | ---: |
+| `train.jsonl` | 24 | 8 |
+| `validation.jsonl` | 6 | 2 |
+| `test.jsonl` | 6 | 2 |
+
+The splitter rejects duplicate question–passage pairs and checks the pilot
+against the earlier development set by record ID, source ID, document URL, and
+passage similarity. It strips URL queries and section anchors when identifying a
+document. It also links documents when any pair of passages shares at least
+0.80 Jaccard similarity among consecutive three-word sequences, normalized for
+Turkish casing. Connected documents stay in the same split. This check catches
+copies and light edits. Review paraphrases by hand when expanding the dataset.
+
+`manifest.json` records the seed, split settings, source IDs, record counts,
+and SHA-256 checksums. Use `--output-dir` with a fresh directory to repeat a
+split. The script refuses to overwrite an existing directory. Use only
+`train.jsonl` for adapter updates and `validation.jsonl` for tuning. Keep
+`test.jsonl` reserved until the model and evaluation settings are fixed. Six test
+examples are enough to exercise the pipeline. A larger held-out set is needed
+for conclusions about adaptation quality.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.
