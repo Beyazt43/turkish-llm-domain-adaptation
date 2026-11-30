@@ -2,9 +2,16 @@ import unittest
 from dataclasses import replace
 from itertools import combinations
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from turkish_qa.data import Example, load_examples
-from turkish_qa.split_data import passage_shingles, passages_overlap, split_examples
+from turkish_qa.split_data import (
+    load_previous_splits,
+    passage_shingles,
+    passages_overlap,
+    split_examples,
+    write_splits,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = {"seed": 42, "validation_groups": 1, "test_groups": 1}
@@ -80,6 +87,73 @@ class SplitDataTests(unittest.TestCase):
         self.assertTrue(any(set(linked).issubset(rows) for rows in splits.values()))
         with self.assertRaisesRegex(ValueError, "independent source groups"):
             split_examples(linked + independent[:1], [], **SETTINGS)
+
+        expansion = linked + independent + [example("six", "Dosya boş bir dizinde saklanır.")]
+        inherited = split_examples(expansion, [], fixed_sources={"one": "test"}, **SETTINGS)
+        self.assertTrue(set(linked).issubset(inherited["test"]))
+        with self.assertRaisesRegex(ValueError, "bridge earlier splits"):
+            split_examples(
+                expansion, [], fixed_sources={"one": "test", "three": "train"}, **SETTINGS
+            )
+
+    def test_expansion_keeps_all_pilot_examples_in_their_original_splits(self):
+        examples_dir = ROOT / "data/examples"
+        pilot = load_examples((examples_dir / "turkish_stdlib_pilot.jsonl").read_bytes())
+        expansion = load_examples(
+            (examples_dir / "turkish_stdlib_expansion.jsonl").read_bytes()
+        )
+        development = load_examples((examples_dir / "turkish_stdlib_dev.jsonl").read_bytes())
+        original = split_examples(
+            pilot, development, seed=42, validation_groups=2, test_groups=2
+        )
+        fixed_sources = {
+            row.source_id: name for name, rows in original.items() for row in rows
+        }
+        extended = split_examples(
+            pilot + expansion,
+            development,
+            seed=42,
+            validation_groups=2,
+            test_groups=4,
+            fixed_sources=fixed_sources,
+        )
+        self.assertEqual(
+            {name: len(rows) for name, rows in extended.items()},
+            {"train": 60, "validation": 18, "test": 30},
+        )
+        for name, rows in original.items():
+            self.assertTrue(set(rows).issubset(extended[name]))
+        sources = [{row.source_id for row in rows} for rows in extended.values()]
+        self.assertEqual(sorted(map(len, sources)), [4, 6, 14])
+        for left, right in combinations(sources, 2):
+            self.assertTrue(left.isdisjoint(right))
+
+    def test_extension_checks_the_previous_dataset_and_output_hashes(self):
+        splits = {
+            "train": [example("one", "Bazı dosyalar büyüktür.")],
+            "validation": [example("two", "Kayıt sayısı değişebilir.")],
+            "test": [example("three", "Tüm satırlar okunur.")],
+        }
+        with TemporaryDirectory() as directory:
+            previous = Path(directory) / "previous"
+            write_splits(previous, splits, {"development_sha256": "original-hash"})
+            rows, sources, _ = load_previous_splits(previous, "original-hash")
+            self.assertCountEqual(rows, [row for group in splits.values() for row in group])
+            self.assertEqual(sources, {"one": "train", "two": "validation", "three": "test"})
+            with self.assertRaisesRegex(ValueError, "Duplicate example ID"):
+                split_examples(
+                    rows + [replace(example("fresh", "Yeni içerik."), id=rows[0].id)],
+                    [],
+                    fixed_sources=sources,
+                    **SETTINGS,
+                )
+
+            with self.assertRaisesRegex(ValueError, "Development data differs"):
+                load_previous_splits(previous, "different-hash")
+            with (previous / "train.jsonl").open("ab") as file:
+                file.write(b"\n")
+            with self.assertRaisesRegex(ValueError, "Checksum mismatch for previous train"):
+                load_previous_splits(previous, "original-hash")
 
     def test_rejects_reserved_document_under_a_new_source_id(self):
         reserved = example("holdout", "Ayrılmış bir belge.")

@@ -35,6 +35,7 @@ def load_examples(data: bytes) -> list[Example]:
             raise ValueError(f"Expected nonempty strings on line {line_number}")
         if example.id in seen_ids:
             raise ValueError(f"Duplicate example ID: {example.id}")
+        # Extractive QA expects a reference answer that can be copied from the passage.
         if example.answer not in example.context:
             raise ValueError(f"Reference answer must appear in the passage: {example.id}")
 
@@ -49,6 +50,7 @@ def load_examples(data: bytes) -> list[Example]:
 def build_messages(
     context: str, question: str, system_prompt: str
 ) -> list[dict[str, str]]:
+    # Keep the reference label for scoring. The model gets the passage and question.
     return [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": f"Metin:\n{context}\n\nSoru: {question}"},

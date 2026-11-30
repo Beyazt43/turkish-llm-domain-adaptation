@@ -25,7 +25,10 @@ def run_baseline(config: dict, examples: list[Example]) -> dict:
 
     model_id = config["model"]["id"]
     revision = config["model"]["revision"]
+    # Pin weights and tokenizer together so the vocabulary and chat template match.
     tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
+    # NF4 shrinks weight storage. Matrix operations use BF16, and even the
+    # quantization scales are compressed through double quantization.
     quantization = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -47,6 +50,7 @@ def run_baseline(config: dict, examples: list[Example]) -> dict:
     predictions = []
     for index, example in enumerate(examples):
         messages = build_messages(example.context, example.question, config["system_prompt"])
+        # Qwen's template translates message roles into tokens and marks the reply boundary.
         inputs = tokenizer.apply_chat_template(
             messages,
             tokenize=True,
@@ -56,15 +60,19 @@ def run_baseline(config: dict, examples: list[Example]) -> dict:
             return_tensors="pt",
         )
         input_tokens = inputs["input_ids"].shape[-1]
+        # Reject oversized inputs before truncation could remove answer evidence.
         if input_tokens > config["max_input_tokens"]:
             raise ValueError(f"{example.id} exceeds the input token limit ({input_tokens} tokens)")
 
+        # Give each row a stable seed so earlier generations cannot affect its sampling.
         seed = config["seed"] + index
         set_seed(seed)
         inputs = inputs.to(device)
+        # CUDA runs asynchronously. Synchronize around generate to measure GPU completion.
         torch.cuda.synchronize(device)
         torch.cuda.reset_peak_memory_stats(device)
         start = perf_counter()
+        # Inference skips gradient bookkeeping because the baseline never updates weights.
         with torch.inference_mode():
             output = model.generate(**inputs, **config["generation"])
         torch.cuda.synchronize(device)

@@ -1,4 +1,5 @@
 seed = 42
+# The input budget includes the passage, question, and chat template tokens.
 max_input_tokens = 512
 system_prompt = "Verilen metni okuyup soruyu yanıtla. Yalnızca metindeki en kısa yanıtı, geçtiği biçimiyle yaz."
 
@@ -8,6 +9,7 @@ revision = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 
 [generation]
 max_new_tokens = 64
+# Temperature softens the distribution. Top-p and top-k limit the candidates.
 do_sample = true
 temperature = 0.7
 top_p = 0.8

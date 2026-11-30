@@ -85,6 +85,44 @@ split. The script refuses to overwrite an existing directory. Use only
 examples are enough to exercise the pipeline. A larger held-out set is needed
 for conclusions about adaptation quality.
 
+## Expanded dataset
+
+The [expansion](data/examples/turkish_stdlib_expansion.jsonl) adds 72 new Turkish
+QA examples from 12 additional Python 3.12 documentation pages. It covers API
+selection, expected outputs, exceptions, and other documented behavior. Together
+with the pilot, it provides 108 examples for the first adapter experiments.
+[Python documentation license](https://docs.python.org/3.12/license.html)
+
+On a fresh checkout, generate the pilot splits first. If
+`data/processed/pilot/` already exists, run only the second command.
+
+```powershell
+uv run --locked python -m turkish_qa.split_data
+uv run --locked python -m turkish_qa.split_data `
+    --data data/examples/turkish_stdlib_expansion.jsonl `
+    --extend-from data/processed/pilot `
+    --test-groups 4 `
+    --output-dir data/processed/expanded
+```
+
+| Expanded split | Examples | Source documents |
+| --- | ---: | ---: |
+| Training | 60 | 14 |
+| Validation | 18 | 4 |
+| Test | 30 | 6 |
+
+The extension checks the previous split files against their manifest and keeps
+each pilot example in its original split. A new group that matches an old group
+inherits its split. A group that links two previous splits is rejected. The
+expanded manifest records the hash of the previous manifest alongside the new
+input and output hashes.
+
+Use the expanded training split for adapter updates and the validation split
+for model selection. Reserve the expanded test split for a comparison after
+the training and evaluation settings are fixed. The dataset covers one domain
+and contains only answerable extractive questions. The 30 test examples support
+an initial comparison with limited precision.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

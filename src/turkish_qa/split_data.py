@@ -14,12 +14,14 @@ from turkish_qa.data import Example, load_examples
 from turkish_qa.metrics import TURKISH_CASE
 
 NEAR_DUPLICATE_THRESHOLD = 0.8
+SPLIT_NAMES = ("train", "validation", "test")
 
 
 def document_url(example: Example) -> str:
     url = urlsplit(example.source_url)
     if url.scheme != "https" or not url.hostname:
         raise ValueError(f"Expected an HTTPS source URL for {example.id}")
+    # Sections of one page can share evidence, so strip the query and anchor.
     return url._replace(
         netloc=url.netloc.lower(), path=url.path.rstrip("/"), query="", fragment=""
     ).geturl()
@@ -35,10 +37,12 @@ def passage_shingles(text: str) -> set[tuple[str, ...]]:
     tokens = words(text)
     if len(tokens) < 3:
         return {tokens}
+    # Sliding triples preserve local word order when looking for copied passages.
     return set(zip(tokens, tokens[1:], tokens[2:]))
 
 
 def passages_overlap(left: set[tuple[str, ...]], right: set[tuple[str, ...]]) -> bool:
+    # Jaccard similarity is the fraction of distinct triples shared by both passages.
     return len(left & right) / len(left | right) >= NEAR_DUPLICATE_THRESHOLD
 
 
@@ -49,10 +53,12 @@ def split_examples(
     seed: int,
     validation_groups: int,
     test_groups: int,
+    fixed_sources: dict[str, str] | None = None,
 ) -> dict[str, list[Example]]:
     if validation_groups < 1 or test_groups < 1:
         raise ValueError("Validation and test each require at least one group")
 
+    # The earlier baseline data was inspected to tune the prompt, so keep it separate.
     reserved_ids = {example.id for example in development}
     reserved_sources = {example.source_id for example in development}
     reserved_urls = {document_url(example) for example in development}
@@ -60,9 +66,13 @@ def split_examples(
 
     source_urls = {}
     url_sources = {}
+    seen_ids = set()
     qa_pairs = set()
     passages = []
     for example in examples:
+        if example.id in seen_ids:
+            raise ValueError(f"Duplicate example ID: {example.id}")
+        seen_ids.add(example.id)
         url = document_url(example)
         if (
             example.id in reserved_ids
@@ -99,18 +109,32 @@ def split_examples(
             for source in merged:
                 groups_by_source[source] = merged
 
+    # Sort before the seeded shuffle so input order cannot change split membership.
     groups = sorted({tuple(sorted(group)) for group in groups_by_source.values()})
+    fixed_sources = fixed_sources or {}
+    assignments = {name: [] for name in SPLIT_NAMES}
+    new_groups = []
+    for group in groups:
+        previous = {fixed_sources[source] for source in group if source in fixed_sources}
+        if len(previous) > 1:
+            raise ValueError(
+                f"Overlapping sources bridge earlier splits: {', '.join(group)}"
+            )
+        if previous:
+            # New evidence linked to an existing group inherits that group's split.
+            assignments[previous.pop()].append(group)
+        else:
+            new_groups.append(group)
+
     evaluation_groups = validation_groups + test_groups
-    if len(groups) <= evaluation_groups:
+    if len(new_groups) <= evaluation_groups:
         raise ValueError(
             f"Need at least {evaluation_groups + 1} independent source groups"
         )
-    Random(seed).shuffle(groups)
-    assignments = {
-        "train": groups[evaluation_groups:],
-        "validation": groups[test_groups:evaluation_groups],
-        "test": groups[:test_groups],
-    }
+    Random(seed).shuffle(new_groups)
+    assignments["train"].extend(new_groups[evaluation_groups:])
+    assignments["validation"].extend(new_groups[test_groups:evaluation_groups])
+    assignments["test"].extend(new_groups[:test_groups])
 
     ordered_examples = sorted(examples, key=lambda example: example.id)
     splits = {}
@@ -122,6 +146,38 @@ def split_examples(
     return splits
 
 
+def load_previous_splits(
+    directory: Path, development_sha256: str
+) -> tuple[list[Example], dict[str, str], str]:
+    manifest_data = (directory / "manifest.json").read_bytes()
+    manifest = json.loads(manifest_data)
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("development_sha256") != development_sha256
+    ):
+        raise ValueError("Development data differs from the previous split manifest")
+
+    examples = []
+    fixed_sources = {}
+    for name in SPLIT_NAMES:
+        data = (directory / f"{name}.jsonl").read_bytes()
+        try:
+            expected_hash = manifest["splits"][name]["sha256"]
+        except (KeyError, TypeError) as error:
+            raise ValueError(f"Missing checksum for previous {name} split") from error
+        # Verify the exact earlier rows before using their membership as a constraint.
+        if sha256(data).hexdigest() != expected_hash:
+            raise ValueError(f"Checksum mismatch for previous {name} split")
+        rows = load_examples(data)
+        for row in rows:
+            if fixed_sources.setdefault(row.source_id, name) != name:
+                raise ValueError(
+                    f"Source assigned to multiple previous splits: {row.source_id}"
+                )
+        examples.extend(rows)
+    return examples, fixed_sources, sha256(manifest_data).hexdigest()
+
+
 def write_splits(
     output_dir: Path, splits: dict[str, list[Example]], manifest: dict
 ) -> None:
@@ -129,6 +185,7 @@ def write_splits(
         raise FileExistsError(f"Output directory already exists: {output_dir}")
 
     output_dir.parent.mkdir(parents=True, exist_ok=True)
+    # Publish the directory only after all splits and their checksums are ready.
     with TemporaryDirectory(dir=output_dir.parent) as temporary:
         pending = Path(temporary) / "splits"
         pending.mkdir()
@@ -154,7 +211,7 @@ def write_splits(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Split pilot QA examples by source document."
+        description="Split QA examples by source document."
     )
     parser.add_argument(
         "--data", type=Path, default=Path("data/examples/turkish_stdlib_pilot.jsonl")
@@ -165,9 +222,14 @@ def main() -> None:
         default=Path("data/examples/turkish_stdlib_dev.jsonl"),
     )
     parser.add_argument("--output-dir", type=Path, default=Path("data/processed/pilot"))
+    parser.add_argument(
+        "--extend-from",
+        type=Path,
+        help="Preserve split assignments from this output directory.",
+    )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--validation-groups", type=int, default=2)
-    parser.add_argument("--test-groups", type=int, default=2)
+    parser.add_argument("--validation-groups", type=int, default=2, help="New validation groups.")
+    parser.add_argument("--test-groups", type=int, default=2, help="New test groups.")
     args = parser.parse_args()
 
     try:
@@ -178,15 +240,26 @@ def main() -> None:
             "validation_groups": args.validation_groups,
             "test_groups": args.test_groups,
         }
-        splits = split_examples(
-            load_examples(data), load_examples(development_data), **settings
-        )
         manifest = {
             **settings,
             "input_sha256": sha256(data).hexdigest(),
             "development_sha256": sha256(development_data).hexdigest(),
             "near_duplicate_threshold": NEAR_DUPLICATE_THRESHOLD,
         }
+        examples = load_examples(data)
+        fixed_sources = {}
+        if args.extend_from:
+            previous, fixed_sources, previous_digest = load_previous_splits(
+                args.extend_from, manifest["development_sha256"]
+            )
+            examples.extend(previous)
+            manifest["previous_manifest_sha256"] = previous_digest
+        splits = split_examples(
+            examples,
+            load_examples(development_data),
+            fixed_sources=fixed_sources,
+            **settings,
+        )
         write_splits(args.output_dir, splits, manifest)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Could not write data splits: {error}\n")
