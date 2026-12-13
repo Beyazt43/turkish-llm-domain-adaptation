@@ -1,0 +1,14 @@
+seed = 42
+max_sequence_tokens = 512
+# Match the rank-8 run's two passes over the 60 training rows.
+max_steps = 30
+micro_batch_size = 1
+gradient_accumulation_steps = 4
+learning_rate = 0.0002
+
+[lora]
+# Double alpha with rank to keep alpha / rank fixed at 2 across both runs.
+rank = 16
+alpha = 32
+dropout = 0.05
+target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]

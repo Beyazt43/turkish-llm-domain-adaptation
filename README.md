@@ -176,6 +176,66 @@ other predictions changed and stayed incorrect. This run verifies the
 training and evaluation pipeline, and the scoring difference reflects
 formatting on a single validation example.
 
+## Controlled rank comparison
+
+The rank-8 and rank-16 configs each run for 30 optimizer steps, which gives
+two passes over the 60 training rows at four examples per update. The base
+revision, optimizer settings, seed, and training data are shared. Standard
+LoRA scales the update by `alpha / rank`, so the configs use alphas of 16 and
+32 to keep that factor at 2. [Rank-8 config](configs/qlora_rank8.toml) ·
+[Rank-16 config](configs/qlora_rank16.toml)
+
+With the training extra and model cache set up as above, train both ranks.
+The second rank-8 run checks repeatability with the same seed. Use fresh
+checkpoint directories for additional runs.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.train_qlora `
+    --config configs/qlora_rank8.toml --output-dir checkpoints/qlora-rank8
+uv run --locked --extra train python -m turkish_qa.train_qlora `
+    --config configs/qlora_rank8.toml --output-dir checkpoints/qlora-rank8-repeat
+uv run --locked --extra train python -m turkish_qa.train_qlora `
+    --config configs/qlora_rank16.toml --output-dir checkpoints/qlora-rank16
+```
+
+Run the paired comparison on `validation.jsonl`. The scripts use the same
+chat template and per-example sampling seeds for all four evaluations.
+
+```powershell
+$validationArgs = @('--data', 'data/processed/expanded/validation.jsonl')
+uv run --locked --extra train turkish-qa-baseline @validationArgs `
+    --output outputs/qlora-rank-comparison/base.json
+foreach ($run in @('qlora-rank8', 'qlora-rank8-repeat', 'qlora-rank16')) {
+    uv run --locked --extra train turkish-qa-baseline @validationArgs `
+        --adapter "checkpoints/$run" --output "outputs/qlora-rank-comparison/$run.json"
+}
+```
+
+For manual review, count an answer as correct when it answers the question
+and the passage supports it. Accept equivalent API names and wording when the
+question permits them. The 30 test examples remain reserved for a later run
+with fixed adapter and evaluation settings.
+
+### Rank comparison results
+
+Both adapters completed 30 steps on the RTX 4060. The same-seed rank-8 repeat
+produced byte-identical checkpoint weights, identical step logs, and identical
+validation predictions.
+
+| Model | Exact match | Token F1 | Correct in passage review | Peak training VRAM |
+| --- | ---: | ---: | ---: | ---: |
+| Unadapted Qwen3-1.7B | 12/18 (66.7%) | 66.7% | 14/18 | — |
+| Rank 8 | 15/18 (83.3%) | 88.9% | 16/18 | 2.95 GiB |
+| Rank 16 | 16/18 (88.9%) | 91.1% | 16/18 | 3.02 GiB |
+
+Both adapters corrected the half-even rounding answer to `4` and named
+`choices()` for weighted sampling with replacement. They still gave
+`Decimal(0.1)` for an example that requires `Decimal('0.1')` and missed the
+source filename when copying into a directory. Rank 16 earned one extra exact
+match by returning `encoding`. Rank 8 gave the equivalent
+`encoding özniteliği`. The passage review ties the ranks on these 18 validation
+examples. Rank 8 uses 8.72 million trainable parameters, half as many as rank 16.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

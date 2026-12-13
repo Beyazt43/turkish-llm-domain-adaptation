@@ -1,0 +1,14 @@
+seed = 42
+max_sequence_tokens = 512
+# Sixty training rows at four examples per optimizer step give 15 steps per pass.
+max_steps = 30
+micro_batch_size = 1
+gradient_accumulation_steps = 4
+learning_rate = 0.0002
+
+[lora]
+# Standard LoRA scales the learned update by alpha / rank, which is 2 here.
+rank = 8
+alpha = 16
+dropout = 0.05
+target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
