@@ -123,6 +123,59 @@ the training and evaluation settings are fixed. The dataset covers one domain
 and contains only answerable extractive questions. The 30 test examples support
 an initial comparison with limited precision.
 
+## QLoRA smoke test
+
+The smoke test uses the expanded training split on the RTX 4060. TRL runs
+supervised next-token training for four optimizer steps. PEFT freezes the
+4-bit NF4 base weights and adds rank-8 trainable updates to attention and MLP
+projections. Gradient accumulation combines four single-example micro-batches
+per step. Gradient checkpointing recomputes activations during backward to
+reduce VRAM use. [PEFT quantization guide](https://huggingface.co/docs/peft/v0.18.0/en/developer_guides/quantization)
+
+Training reuses the inference chat prefix. The passage and question stay
+visible to attention, and TRL masks their labels and any padding out of the
+loss. The answer and its end-of-turn token are the supervised targets. The
+trainer checks this boundary before training and saves the adapter after
+verifying finite losses and changed LoRA weights.
+[TRL supervised fine-tuning guide](https://huggingface.co/docs/trl/v0.26.2/en/sft_trainer)
+
+Generate the expanded splits before running the following PowerShell commands.
+
+```powershell
+uv sync --locked --extra train
+$env:HF_HOME = Join-Path (Get-Location).Path ".cache\huggingface"
+uv run --locked --extra train python -m turkish_qa.train_qlora
+uv run --locked --extra train turkish-qa-baseline `
+    --data data/processed/expanded/validation.jsonl --output outputs/qlora-smoke/base.json
+uv run --locked --extra train turkish-qa-baseline `
+    --data data/processed/expanded/validation.jsonl --output outputs/qlora-smoke/adapter.json `
+    --adapter checkpoints/qlora-smoke
+```
+
+The training settings are in [the smoke config](configs/qlora_smoke.toml).
+The checkpoint directory contains the adapter weights and `training.json`,
+which records the step losses, gradient norms, and peak PyTorch VRAM.
+Use `--output-dir` to save a repeat run to a fresh checkpoint directory.
+Both validation reports use the same prompts, seeds, and decoding settings.
+The smoke test verifies the training and reload pipeline. The test split
+is reserved for the comparison after training and evaluation settings are fixed.
+
+### Smoke test results
+
+The RTX 4060 Laptop GPU completed all four optimizer steps. All 392 LoRA tensors
+changed and remained finite. Peak PyTorch allocation was 2.95 GiB, with 3.45 GiB
+reserved. The saved adapter reloaded on the pinned NF4 base.
+
+| Model | Exact match on 18 validation examples | Token F1 |
+| --- | ---: | ---: |
+| Unadapted Qwen3-1.7B | 12/18 (66.7%) | 66.7% |
+| Reloaded rank-8 adapter | 13/18 (72.2%) | 72.2% |
+
+The extra exact match came from adding parentheses to `copyfileobj()`. Two
+other predictions changed and stayed incorrect. This run verifies the
+training and evaluation pipeline, and the scoring difference reflects
+formatting on a single validation example.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

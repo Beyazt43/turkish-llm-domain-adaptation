@@ -1,0 +1,15 @@
+seed = 42
+# This budget covers both the formatted prompt and the supervised answer.
+max_sequence_tokens = 512
+max_steps = 4
+micro_batch_size = 1
+# Accumulate gradients from four micro-batches before each optimizer step.
+gradient_accumulation_steps = 4
+learning_rate = 0.0002
+
+[lora]
+# Rank controls the size of the two matrices that learn each weight update.
+rank = 8
+alpha = 16
+dropout = 0.05
+target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]

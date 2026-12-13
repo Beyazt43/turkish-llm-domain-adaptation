@@ -2,7 +2,7 @@ import argparse
 import json
 import platform
 import tomllib
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from importlib.metadata import version
 from pathlib import Path
 from statistics import mean, median
@@ -11,39 +11,39 @@ from time import perf_counter
 
 from turkish_qa.data import Example, build_messages, load_examples
 from turkish_qa.metrics import score_answer
+from turkish_qa.model import load_quantized_model
 
 
-def run_baseline(config: dict, examples: list[Example]) -> dict:
+def run_baseline(
+    config: dict, examples: list[Example], adapter: Path | None = None
+) -> dict:
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, set_seed
+    from transformers import set_seed
 
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA is unavailable. Check the NVIDIA driver and the CUDA PyTorch build.")
     device = torch.device("cuda:0")
-    if not torch.cuda.is_bf16_supported(including_emulation=False):
-        raise RuntimeError("The baseline requires a CUDA GPU with native BF16 support.")
+    adapter_metadata = {}
+    if adapter is not None:
+        from peft import PeftConfig, PeftModel
 
-    model_id = config["model"]["id"]
-    revision = config["model"]["revision"]
-    # Pin weights and tokenizer together so the vocabulary and chat template match.
-    tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-    # NF4 shrinks weight storage. Matrix operations use BF16, and even the
-    # quantization scales are compressed through double quantization.
-    quantization = BitsAndBytesConfig(
-        load_in_4bit=True,
-        bnb_4bit_quant_type="nf4",
-        bnb_4bit_compute_dtype=torch.bfloat16,
-        bnb_4bit_use_double_quant=True,
-    )
-    torch.cuda.reset_peak_memory_stats(device)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        revision=revision,
-        use_safetensors=True,
-        quantization_config=quantization,
-        dtype=torch.bfloat16,
-        device_map={"": 0},
-    )
+        with (adapter / "adapter_model.safetensors").open("rb") as weights:
+            adapter_metadata = {
+                "adapter": {
+                    "path": str(adapter),
+                    "sha256": file_digest(weights, "sha256").hexdigest(),
+                    "peft": version("peft"),
+                }
+            }
+        adapter_config = PeftConfig.from_pretrained(adapter)
+        if (
+            adapter_config.base_model_name_or_path != config["model"]["id"]
+            or adapter_config.revision != config["model"]["revision"]
+        ):
+            raise ValueError("The adapter must match the evaluation model ID and revision.")
+
+    tokenizer, model, quantization = load_quantized_model(config["model"])
+    if adapter is not None:
+        # Attach the small saved weight updates to the same NF4 base used for comparison.
+        model = PeftModel.from_pretrained(model, adapter, config=adapter_config)
     model.eval()
     load_peak = torch.cuda.max_memory_allocated(device)
 
@@ -102,6 +102,7 @@ def run_baseline(config: dict, examples: list[Example]) -> dict:
         del inputs, output, new_tokens
 
     return {
+        **adapter_metadata,
         "config": config,
         "inference_settings": {
             "quantization": quantization.to_dict(),
@@ -147,10 +148,11 @@ def write_report(path: Path, report: dict) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate the unadapted Turkish QA model on CUDA.")
+    parser = argparse.ArgumentParser(description="Evaluate Turkish QA on CUDA.")
     parser.add_argument("--config", type=Path, default=Path("configs/baseline.toml"))
     parser.add_argument("--data", type=Path, default=Path("data/examples/turkish_stdlib_dev.jsonl"))
     parser.add_argument("--output", type=Path, default=Path("outputs/baseline.json"))
+    parser.add_argument("--adapter", type=Path, help="Local adapter checkpoint to evaluate.")
     args = parser.parse_args()
 
     with args.config.open("rb") as file:
@@ -158,7 +160,7 @@ def main() -> None:
     dataset = args.data.read_bytes()
     examples = load_examples(dataset)
     print(f"Running {config['model']['id']} on {len(examples)} examples.", flush=True)
-    report = run_baseline(config, examples)
+    report = run_baseline(config, examples, args.adapter)
     report["dataset"] = {"path": str(args.data), "sha256": sha256(dataset).hexdigest()}
     write_report(args.output, report)
     summary = report["summary"]
