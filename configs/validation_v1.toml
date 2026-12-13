@@ -1,0 +1,5 @@
+version = "validation-v1"
+rubric_version = "passage-review-v1"
+# Pin the original split metadata and the exact bytes evaluated in future runs.
+expanded_manifest_sha256 = "f98116cd8a6dfa2720d8a3c5244f024f339bdef3d748fe454193eb00c94f74bf"
+validation_sha256 = "1a00280275e43ed28a65c06e578e7d05a922c53e4550c43ace026916a037809a"

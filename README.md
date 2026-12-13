@@ -236,6 +236,59 @@ match by returning `encoding`. Rank 8 gave the equivalent
 `encoding özniteliği`. The passage review ties the ranks on these 18 validation
 examples. Rank 8 uses 8.72 million trainable parameters, half as many as rank 16.
 
+## Passage-review rubric v1
+
+Use passage-based correctness as the primary measure when comparing adapters
+on validation. Continue reporting the existing exact match and token F1 to show
+how closely the responses follow the chosen reference wording.
+
+Review each prediction with its passage, question, and reference. Hide the model
+name where practical and apply the same rubric to each prediction independently.
+Record the example ID, label, and a brief reason tied to the passage.
+
+| Label | Rule |
+| --- | --- |
+| Correct | Answers the whole question and all material claims are supported by the passage. Accept equivalent wording and API names that identify the same object or operation. |
+| Partial | Gives a supported part of the answer and omits a required detail or qualifier, such as the argument in a requested function call. |
+| Incorrect | Gives a wrong or unsupported answer, introduces a contradictory material claim, or fails to answer the question. |
+
+For binary correctness, divide the number of correct answers by the total.
+Report partial answers separately. Compare runs on the same examples and keep
+both the rubric version and the dataset checksum with the results.
+
+| Question requires | Accept | Reject or mark partial |
+| --- | --- | --- |
+| An attribute name | `encoding` and `encoding özniteliği` both identify the attribute. | A different attribute is incorrect. |
+| A call that preserves the decimal string | `Decimal('0.1')` and `Decimal("0.1")` preserve the same argument. | `Decimal(0.1)` is incorrect because it uses a float. |
+| The exact formatted hour with a leading zero | `07`, with optional surrounding Markdown formatting. | `7` is incorrect because the required output includes the leading zero. |
+| A call that asserts a specific exception | `assertRaises(ValueError)` or `self.assertRaises(ValueError)`. | `assertRaises` is partial because it leaves out the exception. |
+
+## Frozen validation v1
+
+The [validation snapshot](data/examples/turkish_stdlib_validation_v1.jsonl) has
+58 answerable questions from 12 Python 3.12 documentation pages. It keeps the
+original 18 cases in order and appends 40 new questions from eight additional
+sources. The new cases cover API selection, concrete outputs, ordering, and
+syntax-sensitive behavior. [Python documentation license](https://docs.python.org/3.12/license.html)
+
+Future validation runs should pass this snapshot as `--data` and record its
+checksum from [the release config](configs/validation_v1.toml). Reserve all 12
+validation source documents from future training. Version any later changes to
+the snapshot or rubric. The 30 held-out test cases remain reserved for the
+final comparison.
+
+With the existing expanded split available, verify the snapshot and its
+provenance from the repository root.
+
+```powershell
+uv run --locked python -m turkish_qa.verify_validation
+```
+
+The verifier checks the pinned snapshot and its provenance. It checks new
+passages for near-duplicates against training, earlier validation, and baseline
+development. It uses the split manifest's source IDs to reserve the held-out
+test documents.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.
