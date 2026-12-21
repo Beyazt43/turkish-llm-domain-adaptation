@@ -289,6 +289,32 @@ passages for near-duplicates against training, earlier validation, and baseline
 development. It uses the split manifest's source IDs to reserve the held-out
 test documents.
 
+## Frozen training v1
+
+The [training snapshot](data/examples/training-v1/train.jsonl) has 156
+answerable Turkish QA examples from 30 Python 3.12 documentation pages. It
+preserves the original 60 training rows byte for byte and adds 96 examples
+from 16 new pages. The additions cover API selection, expected results,
+exceptions, and behavior that depends on specific arguments.
+[Python documentation license](https://docs.python.org/3.12/license.html)
+
+The [training manifest](data/examples/training-v1/manifest.json) records its
+checksum, source IDs, and the validation release it reserves. With the original
+expanded split available, run the verifier from the repository root.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.verify_training
+```
+
+The verifier checks new passages for near-duplicates against existing training
+and baseline development. It checks validation and held-out source separation
+using metadata alone.
+
+Use `--data-dir data/examples/training-v1` in future training runs to select
+this release. With four examples per optimizer update, one pass through these
+156 rows takes 39 steps. The earlier rank-comparison commands use 30 steps on
+the original 60 examples.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

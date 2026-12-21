@@ -1,1 +1,3 @@
 /data/examples/*.jsonl text eol=lf
+/data/examples/training-v1/*.jsonl text eol=lf
+/data/examples/training-v1/manifest.json text eol=lf

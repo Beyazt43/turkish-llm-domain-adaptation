@@ -1,0 +1,60 @@
+{
+  "version": "training-v1",
+  "expanded_manifest_sha256": "f98116cd8a6dfa2720d8a3c5244f024f339bdef3d748fe454193eb00c94f74bf",
+  "reserved_validation": {
+    "version": "validation-v1",
+    "validation_sha256": "1a00280275e43ed28a65c06e578e7d05a922c53e4550c43ace026916a037809a",
+    "source_ids": [
+      "python312-contextlib",
+      "python312-copy",
+      "python312-dataclasses",
+      "python312-decimal",
+      "python312-fnmatch",
+      "python312-glob",
+      "python312-io",
+      "python312-pprint",
+      "python312-random",
+      "python312-shutil",
+      "python312-time",
+      "python312-unittest"
+    ]
+  },
+  "splits": {
+    "train": {
+      "examples": 156,
+      "source_ids": [
+        "python312-abc",
+        "python312-argparse",
+        "python312-array",
+        "python312-atexit",
+        "python312-bisect",
+        "python312-cmath",
+        "python312-codecs",
+        "python312-configparser",
+        "python312-csv",
+        "python312-difflib",
+        "python312-enum",
+        "python312-filecmp",
+        "python312-fractions",
+        "python312-functools",
+        "python312-graphlib",
+        "python312-inspect",
+        "python312-itertools",
+        "python312-logging",
+        "python312-re",
+        "python312-statistics",
+        "python312-string",
+        "python312-sys",
+        "python312-tempfile",
+        "python312-textwrap",
+        "python312-tomllib",
+        "python312-unicodedata",
+        "python312-uuid",
+        "python312-warnings",
+        "python312-weakref",
+        "python312-zoneinfo"
+      ],
+      "sha256": "cb45bedd6283356d61b537bf01808d208044901095ac989c471d3b5fdc8828d2"
+    }
+  }
+}
