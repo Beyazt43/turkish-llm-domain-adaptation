@@ -1,0 +1,13 @@
+seed = 42
+max_sequence_tokens = 512
+max_steps = 78
+micro_batch_size = 1
+gradient_accumulation_steps = 4
+# Halve the optimizer step size while preserving the rank-8 training budget.
+learning_rate = 0.0001
+
+[lora]
+rank = 8
+alpha = 16
+dropout = 0.05
+target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]

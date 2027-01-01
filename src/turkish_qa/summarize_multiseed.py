@@ -79,17 +79,21 @@ def score_review(
     }
 
 
+def metric_statistics(rows: list[dict]) -> dict:
+    return {
+        metric: {
+            "mean": mean(row[metric] for row in rows),
+            "sample_std": stdev(row[metric] for row in rows),
+        }
+        for metric in (*METRICS, "peak_training_vram_gib", "peak_inference_vram_gib")
+    }
+
+
 def rank_statistics(runs: dict[str, dict]) -> dict:
     ranks = {}
     for rank in RANKS:
         rows = [runs[run_name(rank, seed)] for seed in SEEDS]
-        ranks[str(rank)] = {
-            metric: {
-                "mean": mean(row[metric] for row in rows),
-                "sample_std": stdev(row[metric] for row in rows),
-            }
-            for metric in (*METRICS, "peak_training_vram_gib", "peak_inference_vram_gib")
-        }
+        ranks[str(rank)] = metric_statistics(rows)
     # Within a seed, both ranks use the same initialization seed and input budget.
     paired = {
         str(seed): {
@@ -99,6 +103,21 @@ def rank_statistics(runs: dict[str, dict]) -> dict:
         for seed in SEEDS
     }
     return {"by_rank": ranks, "rank16_minus_rank8_by_seed": paired}
+
+
+def verify_paired_inputs(report: dict, control: dict, name: str) -> None:
+    # Pairing requires the same prompts and sampling seeds, even when answers differ.
+    if any(
+        report[key] != control[key]
+        for key in ("config", "inference_settings", "environment", "dataset")
+    ):
+        raise ValueError(f"Evaluation settings differ for {name}")
+    for row, control_row in zip(report["predictions"], control["predictions"], strict=True):
+        if any(
+            row[key] != control_row[key]
+            for key in ("id", "source_id", "question", "reference", "seed", "input_tokens")
+        ):
+            raise ValueError(f"Paired inputs differ for {name}")
 
 
 def collect_reports(checkpoints: Path, outputs: Path) -> tuple:
@@ -135,19 +154,7 @@ def collect_reports(checkpoints: Path, outputs: Path) -> tuple:
             raise ValueError(f"Ranks consumed different token counts at seed {seed}")
 
     for name, report in reports.items():
-        if any(
-            report[key] != reports["base"][key]
-            for key in ("config", "inference_settings", "environment", "dataset")
-        ):
-            raise ValueError(f"Evaluation settings differ for {name}")
-        for row, base_row in zip(
-            report["predictions"], reports["base"]["predictions"], strict=True
-        ):
-            if any(
-                row[key] != base_row[key]
-                for key in ("id", "source_id", "question", "reference", "seed", "input_tokens")
-            ):
-                raise ValueError(f"Paired inputs differ for {name}")
+        verify_paired_inputs(report, reports["base"], name)
 
     return examples, reports, training_reports, validation_config, provenance
 
@@ -168,6 +175,24 @@ def main() -> None:
         return
 
     review_bytes = args.review.read_bytes()
+    judgments = read_judgments(review_bytes, validation_config, items)
+    runs = score_runs(examples, reports, training, judgments)
+    summary = {
+        **provenance,
+        "validation_sha256": validation_config["validation_sha256"],
+        "rubric_version": validation_config["rubric_version"],
+        "review_sha256": sha256(review_bytes).hexdigest(),
+        "seeds": list(SEEDS),
+        "runs": runs,
+        **rank_statistics(runs),
+    }
+    write_report(args.output_dir / "summary.json", summary)
+    print(json.dumps(summary["by_rank"], indent=2))
+
+
+def read_judgments(
+    review_bytes: bytes, validation_config: dict, items: list[dict]
+) -> dict[tuple[str, str], str]:
     review = json.loads(review_bytes)
     if any(
         review[key] != validation_config[key]
@@ -188,6 +213,12 @@ def main() -> None:
     if set(judgments) != required:
         raise ValueError("Judgments must cover every distinct non-literal answer exactly once")
 
+    return judgments
+
+
+def score_runs(
+    examples: list[Example], reports: dict, training: dict, judgments: dict
+) -> dict:
     runs = {}
     for name, report in reports.items():
         scored = score_review(examples, report, judgments)
@@ -199,17 +230,7 @@ def main() -> None:
                 training[name]["summary"]["peak_allocated_vram_bytes"] / 2**30
             )
         runs[name] = scored
-    summary = {
-        **provenance,
-        "validation_sha256": validation_config["validation_sha256"],
-        "rubric_version": validation_config["rubric_version"],
-        "review_sha256": sha256(review_bytes).hexdigest(),
-        "seeds": list(SEEDS),
-        "runs": runs,
-        **rank_statistics(runs),
-    }
-    write_report(args.output_dir / "summary.json", summary)
-    print(json.dumps(summary["by_rank"], indent=2))
+    return runs
 
 
 if __name__ == "__main__":

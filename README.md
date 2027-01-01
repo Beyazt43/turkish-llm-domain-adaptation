@@ -391,6 +391,73 @@ the exact-match normalization accepts `.ENV` for `.env`, while the passage
 review marks that case as incorrect because filename case can affect matching.
 These results describe three training seeds and the same 58 validation cases.
 
+## Rank 8 learning rate comparison v1
+
+The constant learning rate scales each AdamW update to the adapter weights.
+Halving it from `2e-4` to `1e-4` tests whether smaller updates improve
+passage correctness over the same two passes through training v1.
+The [lower-rate config](configs/qlora_rank8_lr1e4_v1.toml) keeps rank 8,
+alpha 16, and all other training settings fixed.
+
+Run the paired comparison with the multi-seed checkpoints and reports available.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.compare_learning_rates
+```
+
+The runner uses the saved `2e-4` runs as controls for seeds 42, 43, and 44.
+It checks the training token counts at each update and the validation inputs
+and decoding seeds for every pair. It saves new adapters under
+`checkpoints/qlora-lr-v1` and reports under `outputs/qlora-lr-v1`.
+Repeat invocations verify and reuse completed runs.
+
+The runner reuses the previous passage judgments for identical answers to
+the same question. It writes only new non-literal variants to
+`outputs/qlora-lr-v1/review_items.json` for review without model identifiers.
+Apply the [recorded judgments](results/qlora_lr_v1_review.json) to reproduce
+the comparison in `outputs/qlora-lr-v1/summary.json`.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.compare_learning_rates `
+    --review results/qlora_lr_v1_review.json
+```
+
+Select `1e-4` only if it raises mean passage correctness and wins on at
+least two of the three paired seeds. Otherwise retain `2e-4`. Each seed
+uses the same 58 questions, so comparing total correct counts gives the
+same decision as comparing means and handles exact ties.
+
+### Learning rate validation results
+
+Each new run completed 78 updates and processed 42,130 tokens. Both rates
+peaked at 2.95 GiB of allocated VRAM during training and 1.84 GiB during
+inference on the RTX 4060. Codex reviewed 10 new answer variants using
+passage-review v1 and reused the 45 earlier judgments where applicable.
+
+| Rate | Training seed | Passage correct | Partial | Exact match | Token F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2e-4 | 42 | 54/58 | 1 | 86.2% | 91.6% |
+| 1e-4 | 42 | 52/58 | 2 | 81.0% | 87.5% |
+| 2e-4 | 43 | 52/58 | 1 | 86.2% | 93.0% |
+| 1e-4 | 43 | 54/58 | 1 | 84.5% | 91.8% |
+| 2e-4 | 44 | 56/58 | 0 | 86.2% | 91.7% |
+| 1e-4 | 44 | 55/58 | 1 | 79.3% | 89.1% |
+
+Means are percentages and sample standard deviations are in percentage
+points across the three training seeds.
+
+| Rate | Passage correctness (mean ± SD) | Exact match (mean ± SD) | Token F1 (mean ± SD) |
+| --- | ---: | ---: | ---: |
+| 2e-4 | 93.10 ± 3.45 | 86.21 ± 0.00 | 92.09 ± 0.82 |
+| 1e-4 | 92.53 ± 2.63 | 81.61 ± 2.63 | 89.49 ± 2.17 |
+
+**Retain rank 8 at `2e-4`.** The lower rate improved passage correctness
+only at seed 43. Across the three runs it produced 161 correct answers
+against 162 at the original rate, a difference of 0.57 percentage points.
+The same 58 questions appear in all three runs. This small margin supports
+the selection rule for this experiment, with limited evidence about how
+the rates would compare on new questions.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

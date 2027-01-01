@@ -1,0 +1,67 @@
+{
+  "rubric_version": "passage-review-v1",
+  "validation_sha256": "1a00280275e43ed28a65c06e578e7d05a922c53e4550c43ace026916a037809a",
+  "reviewer": "Codex",
+  "judgments": [
+    {
+      "id": "contextlib-val-03",
+      "prediction": "hata dışarıya yayılır",
+      "label": "correct",
+      "reason": "It states that the TypeError propagates outside the block."
+    },
+    {
+      "id": "contextlib-val-04",
+      "prediction": "son kayıt önce çalışır",
+      "label": "partial",
+      "reason": "It states that the last callback runs first but omits the requested sequence B followed by A."
+    },
+    {
+      "id": "contextlib-val-04",
+      "prediction": "son kayıt önce çalışır.",
+      "label": "partial",
+      "reason": "It states that the last callback runs first but omits the requested sequence B followed by A."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "Alan değerleri aynı olsa bile otomatik eşitliğin uygulanması için iki örnek, sınıftan farklı olmamalıdır.",
+      "label": "incorrect",
+      "reason": "The phrase “sınıftan farklı olmamalıdır” compares the instances to a class and fails to state that both must belong to the same class."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "içindeki alan değerleri aynı olsa",
+      "label": "incorrect",
+      "reason": "It repeats the premise about matching field values and omits the requirement that the two instances have the same class."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "içindeki alanların aynı türde olmalıdır.",
+      "label": "incorrect",
+      "reason": "The passage requires the instances to be of the same class. Matching field types is a different condition."
+    },
+    {
+      "id": "glob-val-05",
+      "prediction": ".Adın başındaki noktayı da yazarak .env deseniyle doğrudan dosyayı aramak için yazılabilen desen: **Adı noktayla başlayan .env deseni**",
+      "label": "correct",
+      "reason": "It explicitly names the literal .env pattern and explains the leading dot."
+    },
+    {
+      "id": "glob-val-05",
+      "prediction": ".Adın başındaki noktayı da yazarak .env deseniyle doğrudan dosyayı aramak için yazılabilen desen: **Adı noktayla başlayan .env deseni**.",
+      "label": "correct",
+      "reason": "It explicitly names the literal .env pattern and explains the leading dot."
+    },
+    {
+      "id": "shutil-06",
+      "prediction": "bayt cinsindendir.",
+      "label": "correct",
+      "reason": "It identifies bytes as the unit for both disk usage values."
+    },
+    {
+      "id": "unittest-val-04",
+      "prediction": "skipUnless(available, reason) dekoratör available değeri False ise testi atlar.",
+      "label": "correct",
+      "reason": "It gives the full skipUnless(available, reason) call and accurately states when it skips the test."
+    }
+  ]
+}

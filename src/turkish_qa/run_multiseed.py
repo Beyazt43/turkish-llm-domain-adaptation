@@ -75,6 +75,41 @@ def verify_predictions(
         raise ValueError(f"Evaluation provenance differs from the planned run: {path}")
 
 
+def run_adapter(
+    config_path: Path, seed: int, checkpoint: Path, report: Path
+) -> None:
+    config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    config["seed"] = seed
+    baseline = tomllib.loads(BASELINE_CONFIG.read_text(encoding="utf-8"))
+    training, provenance = load_training_split(TRAINING)
+    validation_sha = tomllib.loads(
+        VALIDATION_CONFIG.read_text(encoding="utf-8")
+    )["validation_sha256"]
+    validation = load_examples(checked_bytes(VALIDATION, validation_sha))
+    if not checkpoint.exists():
+        print(f"Training {checkpoint}", flush=True)
+        run_module(
+            "turkish_qa.train_qlora",
+            "--config", str(config_path),
+            "--seed", str(seed),
+            "--data-dir", str(TRAINING),
+            "--output-dir", str(checkpoint),
+        )
+    adapter_sha = verify_checkpoint(
+        checkpoint, config, baseline, provenance, len(training)
+    )
+    if not report.exists():
+        print(f"Evaluating {checkpoint}", flush=True)
+        run_module(
+            "turkish_qa.baseline",
+            "--config", str(BASELINE_CONFIG),
+            "--data", str(VALIDATION),
+            "--adapter", str(checkpoint),
+            "--output", str(report),
+        )
+    verify_predictions(report, baseline, validation_sha, len(validation), adapter_sha)
+
+
 def run_experiment(checkpoints: Path, outputs: Path) -> None:
     training = verify_training(
         TRAINING,
@@ -82,7 +117,6 @@ def run_experiment(checkpoints: Path, outputs: Path) -> None:
         Path("data/examples/turkish_stdlib_dev.jsonl"),
         VALIDATION_CONFIG,
     )
-    _, provenance = load_training_split(TRAINING)
     validation_config = tomllib.loads(VALIDATION_CONFIG.read_text(encoding="utf-8"))
     validation_sha = validation_config["validation_sha256"]
     validation = load_examples(checked_bytes(VALIDATION, validation_sha))
@@ -124,32 +158,8 @@ def run_experiment(checkpoints: Path, outputs: Path) -> None:
     for seed in SEEDS:
         for rank in RANKS:
             name = run_name(rank, seed)
-            checkpoint = checkpoints / name
-            expected = {**configs[rank], "seed": seed}
-            if not checkpoint.exists():
-                print(f"Training {name}", flush=True)
-                run_module(
-                    "turkish_qa.train_qlora",
-                    "--config", str(rank_config(rank)),
-                    "--seed", str(seed),
-                    "--data-dir", str(TRAINING),
-                    "--output-dir", str(checkpoint),
-                )
-            adapter_sha = verify_checkpoint(
-                checkpoint, expected, baseline, provenance, len(training)
-            )
-            report = outputs / f"{name}.json"
-            if not report.exists():
-                print(f"Evaluating {name}", flush=True)
-                run_module(
-                    "turkish_qa.baseline",
-                    "--config", str(BASELINE_CONFIG),
-                    "--data", str(VALIDATION),
-                    "--adapter", str(checkpoint),
-                    "--output", str(report),
-                )
-            verify_predictions(
-                report, baseline, validation_sha, len(validation), adapter_sha
+            run_adapter(
+                rank_config(rank), seed, checkpoints / name, outputs / f"{name}.json"
             )
 
 
