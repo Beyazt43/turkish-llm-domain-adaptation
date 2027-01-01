@@ -1,0 +1,13 @@
+seed = 42
+max_sequence_tokens = 512
+# Match the rank-8 training budget and hold alpha / rank at 2.
+max_steps = 78
+micro_batch_size = 1
+gradient_accumulation_steps = 4
+learning_rate = 0.0002
+
+[lora]
+rank = 16
+alpha = 32
+dropout = 0.05
+target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]

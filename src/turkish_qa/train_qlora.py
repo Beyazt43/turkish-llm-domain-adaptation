@@ -250,9 +250,12 @@ def main() -> None:
     parser.add_argument(
         "--output-dir", type=Path, default=Path("checkpoints/qlora-smoke")
     )
+    parser.add_argument("--seed", type=int, help="Override the configured training seed.")
     args = parser.parse_args()
 
     config = tomllib.loads(args.config.read_text(encoding="utf-8"))
+    if args.seed is not None:
+        config["seed"] = args.seed
     baseline = tomllib.loads(args.baseline_config.read_text(encoding="utf-8"))
     examples, provenance = load_training_split(args.data_dir)
     print(f"Training on the {len(examples)}-example training split.", flush=True)

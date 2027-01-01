@@ -315,6 +315,82 @@ this release. With four examples per optimizer update, one pass through these
 156 rows takes 39 steps. The earlier rank-comparison commands use 30 steps on
 the original 60 examples.
 
+## Multi-seed rank comparison v1
+
+The paired experiment uses training v1 and validation v1. Both ranks train
+for 78 updates at four examples per update with seeds 42, 43, and 44. They
+share the base revision, learning rate, module targets and decoding settings.
+Rank 8 uses alpha 16 and rank 16 uses alpha 32, preserving the LoRA scale.
+The three training seeds probe variability while inference continues to use
+the same per-example decoding seeds for every model.
+
+Run this command with the training environment and model cache set up.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.run_multiseed
+```
+
+The runner saves each model in a separate checkpoint directory and evaluates
+the six adapters and the base model on the 58 frozen validation cases. A
+repeat invocation verifies saved provenance before using completed
+checkpoints and reports. It reserves the original held-out test split.
+
+Generate the anonymized review items with this command.
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.summarize_multiseed
+```
+
+Each distinct non-literal answer receives one passage-review judgment, shared
+across all models that produce that answer. Literal reference matches receive
+the correct label. The summary recomputes strict metrics, binary passage
+correctness, and the number of partial responses. For each rank it reports
+the mean and sample standard deviation over three training seeds. Paired
+deltas compare rank 16 with rank 8 within each seed.
+
+Summarize the completed runs using the [recorded passage judgments](results/qlora_multiseed_v1_review.json).
+
+```powershell
+uv run --locked --extra train python -m turkish_qa.summarize_multiseed `
+    --review results/qlora_multiseed_v1_review.json
+```
+
+### Multi-seed validation results
+
+All six adapters completed 78 updates on the RTX 4060. For both ranks,
+each seed processed 42,130 training tokens. The base and adapter evaluations
+used the same validation rows and decoding seeds.
+
+| Model | Training seed | Passage correct | Partial | Exact match | Token F1 | Peak training VRAM |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unadapted | — | 47/58 | 0 | 62.1% | 67.6% | — |
+| Rank 8 | 42 | 54/58 | 1 | 86.2% | 91.6% | 2.95 GiB |
+| Rank 16 | 42 | 53/58 | 0 | 84.5% | 89.4% | 3.02 GiB |
+| Rank 8 | 43 | 52/58 | 1 | 86.2% | 93.0% | 2.95 GiB |
+| Rank 16 | 43 | 56/58 | 0 | 87.9% | 92.2% | 3.02 GiB |
+| Rank 8 | 44 | 56/58 | 0 | 86.2% | 91.7% | 2.95 GiB |
+| Rank 16 | 44 | 54/58 | 0 | 82.8% | 89.5% | 3.02 GiB |
+
+The following means use percentages and the sample standard deviations
+use percentage points. Inference peaked at 1.84 GiB of allocated VRAM in all
+seven evaluations.
+
+| Rank | Passage correctness (mean ± SD) | Exact match (mean ± SD) | Token F1 (mean ± SD) |
+| --- | ---: | ---: | ---: |
+| 8 | 93.10 ± 3.45 | 86.21 ± 0.00 | 92.09 ± 0.82 |
+| 16 | 93.68 ± 2.63 | 85.06 ± 2.63 | 90.38 ± 1.61 |
+
+Rank 8 had more passage-correct answers at seeds 42 and 44. Rank 16 had
+four more correct answers at seed 43. The mean difference is 0.57 percentage
+points in favor of rank 16, corresponding to one additional correct response
+across the 174 validation predictions for each rank.
+
+The passage review was performed by Codex using the frozen rubric. The 45
+distinct non-literal responses have reasons in the review file. For example,
+the exact-match normalization accepts `.ENV` for `.env`, while the passage
+review marks that case as incorrect because filename case can affect matching.
+These results describe three training seeds and the same 58 validation cases.
+
 ## What the report measures
 
 The Qwen chat template formats the instruction, passage, and question.

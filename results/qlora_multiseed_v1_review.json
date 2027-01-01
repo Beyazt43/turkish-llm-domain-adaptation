@@ -1,0 +1,277 @@
+{
+  "rubric_version": "passage-review-v1",
+  "validation_sha256": "1a00280275e43ed28a65c06e578e7d05a922c53e4550c43ace026916a037809a",
+  "reviewer": "Codex",
+  "judgments": [
+    {
+      "id": "contextlib-val-01",
+      "prediction": "close()",
+      "label": "incorrect",
+      "reason": "The wrapping function is closing(), while close() is called on exit."
+    },
+    {
+      "id": "contextlib-val-02",
+      "prediction": "existing",
+      "label": "incorrect",
+      "reason": "This names the object but fails to identify the nullcontext call."
+    },
+    {
+      "id": "contextlib-val-03",
+      "prediction": "dışarıya yayılır.",
+      "label": "correct",
+      "reason": "The punctuation leaves the propagation answer unchanged."
+    },
+    {
+      "id": "contextlib-val-03",
+      "prediction": "hata dışarıya yayılır.",
+      "label": "correct",
+      "reason": "It states that the exception propagates."
+    },
+    {
+      "id": "contextlib-val-03",
+      "prediction": "Hata dışarıya yayılır.",
+      "label": "correct",
+      "reason": "The passage states that TypeError propagates."
+    },
+    {
+      "id": "contextlib-val-04",
+      "prediction": "B, sonra A",
+      "label": "correct",
+      "reason": "It gives the requested reverse callback order."
+    },
+    {
+      "id": "contextlib-val-04",
+      "prediction": "B, sonra A.",
+      "label": "correct",
+      "reason": "The callback order is B followed by A."
+    },
+    {
+      "id": "contextlib-val-04",
+      "prediction": "sonra A, sonra B",
+      "label": "incorrect",
+      "reason": "The passage specifies B before A."
+    },
+    {
+      "id": "contextlib-val-05",
+      "prediction": "tam bir kez değer",
+      "label": "correct",
+      "reason": "It conveys exactly one yielded value."
+    },
+    {
+      "id": "contextlib-val-05",
+      "prediction": "tam bir kez değer üretmelidir",
+      "label": "correct",
+      "reason": "It states the required single yield."
+    },
+    {
+      "id": "copy-val-01",
+      "prediction": "her iki tarafta da",
+      "label": "correct",
+      "reason": "It identifies both dictionaries as showing the change."
+    },
+    {
+      "id": "copy-val-01",
+      "prediction": "yeni bir sözlük",
+      "label": "incorrect",
+      "reason": "It fails to say the inner-list change is visible in both dictionaries."
+    },
+    {
+      "id": "copy-val-03",
+      "prediction": "original",
+      "label": "correct",
+      "reason": "The name original identifies the same original list in the passage."
+    },
+    {
+      "id": "copy-val-05",
+      "prediction": "__deepcopy__",
+      "label": "correct",
+      "reason": "The method name identifies the requested special method."
+    },
+    {
+      "id": "dataclasses-val-03",
+      "prediction": "içteki dataclass sözlüğe dönüşür.",
+      "label": "correct",
+      "reason": "It states that the nested dataclass becomes a dictionary."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "dataclass eq=True",
+      "label": "incorrect",
+      "reason": "It gives the option setting instead of the same-class requirement."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "dataclass eşitliği, alan değerlerini bildirim sırasına göre karşılaştırır.",
+      "label": "incorrect",
+      "reason": "It describes field comparison but fails to state that both instances must have the same class."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "duzey_ayari_ekleme_ekrani_olustur()",
+      "label": "incorrect",
+      "reason": "The invented function does not express the same-class requirement."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "eq=True",
+      "label": "incorrect",
+      "reason": "The requested condition is that the instances have the same class."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "içindekileri aynı sınıftan olmalıdır",
+      "label": "incorrect",
+      "reason": "It applies the class condition to the contents rather than to the two instances."
+    },
+    {
+      "id": "dataclasses-val-05",
+      "prediction": "iki tarafı aynı sınıftan olmalıdır",
+      "label": "correct",
+      "reason": "It states that both instances must belong to the same class."
+    },
+    {
+      "id": "decimal-01",
+      "prediction": "Decimal(0.1)",
+      "label": "incorrect",
+      "reason": "The unquoted argument is a float, which the question excludes."
+    },
+    {
+      "id": "decimal-01",
+      "prediction": "float(0.1)",
+      "label": "incorrect",
+      "reason": "This creates the intermediate float the question excludes."
+    },
+    {
+      "id": "decimal-03",
+      "prediction": "2",
+      "label": "incorrect",
+      "reason": "The passage states that 3.5 rounds to 4."
+    },
+    {
+      "id": "fnmatch-val-01",
+      "prediction": "fnmatchcase",
+      "label": "correct",
+      "reason": "The function name identifies the case-sensitive operation."
+    },
+    {
+      "id": "fnmatch-val-02",
+      "prediction": "1",
+      "label": "correct",
+      "reason": "The question asks how many characters, and one is the specified count."
+    },
+    {
+      "id": "fnmatch-val-02",
+      "prediction": "bir",
+      "label": "correct",
+      "reason": "The question asks for a count of one character."
+    },
+    {
+      "id": "fnmatch-val-02",
+      "prediction": "bir karakter için yer tutar",
+      "label": "correct",
+      "reason": "It specifies exactly one character."
+    },
+    {
+      "id": "fnmatch-val-02",
+      "prediction": "bir karakter için yer tutar.",
+      "label": "correct",
+      "reason": "It specifies exactly one character."
+    },
+    {
+      "id": "glob-val-05",
+      "prediction": ".ENV",
+      "label": "incorrect",
+      "reason": "It changes the filename case given in the passage, which can change matching on case-sensitive filesystems."
+    },
+    {
+      "id": "glob-val-05",
+      "prediction": "*.env",
+      "label": "incorrect",
+      "reason": "The requested direct pattern starts with the literal dot, while this pattern starts with a wildcard."
+    },
+    {
+      "id": "pprint-val-01",
+      "prediction": "biçimlendirilmiş",
+      "label": "incorrect",
+      "reason": "This does not identify the pformat function."
+    },
+    {
+      "id": "pprint-val-02",
+      "prediction": "anahtarlar sözlüğe eklenme sırasıyla",
+      "label": "correct",
+      "reason": "The keys are shown in insertion order."
+    },
+    {
+      "id": "pprint-val-02",
+      "prediction": "False",
+      "label": "incorrect",
+      "reason": "This gives a setting value rather than the requested key order."
+    },
+    {
+      "id": "pprint-val-02",
+      "prediction": "sözlüğe eklenme sırasıyla",
+      "label": "correct",
+      "reason": "It specifies insertion order."
+    },
+    {
+      "id": "random-01",
+      "prediction": "sample",
+      "label": "correct",
+      "reason": "The function name identifies sample()."
+    },
+    {
+      "id": "random-02",
+      "prediction": "öğe ağırlıkları verilirse bazı değerlerin seçilme olasılığı yükseltilebilir.",
+      "label": "incorrect",
+      "reason": "This weighting statement does not identify the requested choices function."
+    },
+    {
+      "id": "shutil-01",
+      "prediction": "copyfileobj",
+      "label": "correct",
+      "reason": "The function name identifies copyfileobj()."
+    },
+    {
+      "id": "shutil-03",
+      "prediction": "copy adla oluşturulur.",
+      "label": "incorrect",
+      "reason": "The requested name is the source filename."
+    },
+    {
+      "id": "shutil-03",
+      "prediction": "dizin dosya adıyla",
+      "label": "incorrect",
+      "reason": "It refers to the directory rather than specifying the source filename."
+    },
+    {
+      "id": "shutil-03",
+      "prediction": "dosya adıyla",
+      "label": "partial",
+      "reason": "It mentions the filename but leaves out that it is the source filename."
+    },
+    {
+      "id": "shutil-03",
+      "prediction": "kopya dosyasının dosya adıyla",
+      "label": "incorrect",
+      "reason": "This names the copy itself and omits the source filename required by the passage."
+    },
+    {
+      "id": "shutil-03",
+      "prediction": "o dizine kaynağın dosya adıyla",
+      "label": "correct",
+      "reason": "It specifies the destination directory and the original source filename."
+    },
+    {
+      "id": "time-val-01",
+      "prediction": "geri gitmeyen bu sahiptir",
+      "label": "incorrect",
+      "reason": "This fails to name the monotonic function."
+    },
+    {
+      "id": "time-val-02",
+      "prediction": "perf_counter_ns() çağrılabilir.",
+      "label": "incorrect",
+      "reason": "The question asks for nanoseconds, not the function name."
+    }
+  ]
+}
